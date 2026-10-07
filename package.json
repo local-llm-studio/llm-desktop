@@ -1,0 +1,57 @@
+{
+  "name": "local-llm-studio-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local LLM Studio for Windows: a desktop window around the local backend.",
+  "type": "module",
+  "main": "src/main.mjs",
+  "packageManager": "pnpm@10.29.2",
+  "scripts": {
+    "prepare-resources": "node scripts/prepare-resources.mjs",
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^44.6.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "local.llmstudio.desktop",
+    "productName": "Local LLM Studio",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/python",
+        "to": "python"
+      },
+      {
+        "from": "build/backend",
+        "to": "backend"
+      },
+      {
+        "from": "build/frontend",
+        "to": "frontend"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "artifactName": "LocalLLMStudio-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Local LLM Studio",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
