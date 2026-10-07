@@ -1,6 +1,6 @@
 # Local LLM Studio: Windows app
 
-Builds `LocalLLMStudio-Setup-<version>.exe`, a normal Windows installer. The installed app opens in
+Builds `LocalLLMStudio-Setup.exe`, a normal Windows installer. The installed app opens in
 its own window, and nothing else needs to be installed first: Python and the backend are inside it.
 You still need Ollama and/or LM Studio for the models.
 
@@ -30,7 +30,7 @@ cd llm-desktop
 pnpm install
 pnpm prepare-resources    :: downloads Python 3.11.9 embeddable, installs packages, builds the frontend
 pnpm start                :: optional: try it without installing
-pnpm dist                 :: writes dist\LocalLLMStudio-Setup-<version>.exe
+pnpm dist                 :: writes dist\LocalLLMStudio-Setup.exe (fixed name for the download page)
 ```
 
 Copy the `.exe` to the other PC and run it. It installs for the current user only, so no

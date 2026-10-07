@@ -13,7 +13,7 @@ pnpm install
 pnpm prepare-resources   :: build/ = embeddable Python 3.11.9 + core packages + backend code + frontend dist
 pnpm start               :: run Electron against build/ without installing
 pnpm pack                :: unpacked app in dist/win-unpacked (quick check)
-pnpm dist                :: NSIS installer dist/LocalLLMStudio-Setup-<version>.exe
+pnpm dist                :: NSIS installer dist/LocalLLMStudio-Setup.exe (fixed name: the download page links to releases/latest/download/LocalLLMStudio-Setup.exe)
 ```
 
 pnpm 10 skips install scripts. `pnpm-workspace.yaml` allows Electron's, and if

@@ -42,7 +42,7 @@
     ],
     "win": {
       "target": "nsis",
-      "artifactName": "LocalLLMStudio-Setup-${version}.${ext}"
+      "artifactName": "LocalLLMStudio-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
