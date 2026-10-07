@@ -67,6 +67,7 @@ function startBackend() {
       PYTHONNOUSERSITE: "1", // ignore packages installed in the user's own Python
       PYTHONUTF8: "1",
       VOICE_INSTALL_COMMAND: `"${PYTHON}" -m pip install faster-whisper transformers torch numpy huggingface-hub`,
+      RAG_INSTALL_COMMAND: `"${PYTHON}" -m pip install sqlite-vec pypdf defusedxml`,
     };
     const child = spawn(PYTHON, ["-m", "app.main"], { cwd: BACKEND_DIR, env, windowsHide: true });
     backend = child;
