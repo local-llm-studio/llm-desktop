@@ -1,0 +1,16 @@
+// The only bridge between the window and the desktop shell. The page gets two functions and
+// nothing else: no Node, no ipcRenderer, no arbitrary channels.
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("desktop", {
+  /** The global mic shortcut was pressed. Returns a function that stops listening. */
+  onMicToggle(callback) {
+    const handler = () => callback();
+    ipcRenderer.on("mic-toggle", handler);
+    return () => ipcRenderer.removeListener("mic-toggle", handler);
+  },
+  /** Settings changed: the shell reads them from the app server and applies them. */
+  applySettings() {
+    return ipcRenderer.invoke("desktop:apply");
+  },
+});

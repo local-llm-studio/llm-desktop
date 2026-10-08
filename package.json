@@ -21,7 +21,8 @@
     "productName": "Local LLM Studio",
     "electronDist": "node_modules/electron/dist",
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "build-resources"
     },
     "files": [
       "src/**",
@@ -39,11 +40,19 @@
       {
         "from": "build/frontend",
         "to": "frontend"
+      },
+      {
+        "from": "build-resources",
+        "to": "icons",
+        "filter": [
+          "*.png"
+        ]
       }
     ],
     "win": {
       "target": "nsis",
-      "artifactName": "LocalLLMStudio-Setup.${ext}"
+      "artifactName": "LocalLLMStudio-Setup.${ext}",
+      "icon": "build-resources/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -52,7 +61,10 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Local LLM Studio",
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "include": "build-resources/installer.nsh",
+      "installerIcon": "build-resources/icon.ico",
+      "uninstallerIcon": "build-resources/icon.ico"
     }
   }
 }

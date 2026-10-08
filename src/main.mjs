@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BrowserWindow, Menu, app, dialog, session, shell } from "electron";
+import { BrowserWindow, Menu, Tray, app, dialog, globalShortcut, ipcMain, nativeImage, session, shell } from "electron";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Packaged: resources next to app.asar. Development: llm-desktop/build from prepare-resources.
@@ -17,10 +17,17 @@ const PYTHON = join(RESOURCES, "python", "python.exe");
 const BACKEND_DIR = join(RESOURCES, "backend");
 const FRONTEND_DIST = join(RESOURCES, "frontend");
 const START_TIMEOUT_MS = 90_000;
+// Icons: packaged next to the resources, in development from build-resources/.
+const ICONS = app.isPackaged ? join(process.resourcesPath, "icons") : join(HERE, "..", "build-resources");
+// Started by Windows at sign-in (Settings > Desktop): stay in the tray until clicked.
+const START_HIDDEN = process.argv.includes("--hidden");
 
 let backend = null; // child process we started (null when another instance's backend is used)
 let window = null;
 let quitting = false;
+let tray = null;
+let appOrigin = null;
+let closeToTray = true;
 
 function logFile() {
   const dir = app.getPath("logs");
@@ -129,6 +136,52 @@ function lockDown(origin) {
   );
 }
 
+function showWindow() {
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+/** Read the desktop settings from the app server and apply them (also called from the page). */
+async function applySettings() {
+  let values = {};
+  try {
+    values = (await (await fetch(`${appOrigin}/api/settings`)).json()).values ?? {};
+  } catch {
+    return { shortcut: null, shortcutOk: false };
+  }
+  closeToTray = values["desktop.close_to_tray"] !== false;
+  if (app.isPackaged) {
+    app.setLoginItemSettings({ openAtLogin: values["desktop.start_with_windows"] === true, args: ["--hidden"] });
+  }
+  globalShortcut.unregisterAll();
+  const shortcut = values["desktop.mic_shortcut"] || "";
+  let shortcutOk = true;
+  if (shortcut) {
+    // register() returns false when Windows or another program already uses the combination.
+    shortcutOk = globalShortcut.register(shortcut.replace("Ctrl", "CommandOrControl"), () => {
+      showWindow();
+      window?.webContents.send("mic-toggle");
+    });
+  }
+  return { shortcut, shortcutOk };
+}
+
+function createTray() {
+  const icon = nativeImage.createFromPath(join(ICONS, "tray.png"));
+  tray = new Tray(icon);
+  tray.setToolTip("Local LLM Studio");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Open Local LLM Studio", click: showWindow },
+      { type: "separator" },
+      { label: "Quit", click: () => app.quit() },
+    ]),
+  );
+  tray.on("click", showWindow);
+}
+
 function createWindow(origin) {
   window = new BrowserWindow({
     width: 1400,
@@ -139,7 +192,20 @@ function createWindow(origin) {
     backgroundColor: "#0f161d",
     title: "Local LLM Studio",
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    icon: join(ICONS, "icon.png"),
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      preload: join(HERE, "preload.cjs"),
+    },
+  });
+  // Closing the window keeps the app in the tray (Settings > Desktop); Quit is in the tray menu.
+  window.on("close", (event) => {
+    if (!quitting && closeToTray && tray) {
+      event.preventDefault();
+      window.hide();
+    }
   });
   const external = (url) => /^https?:\/\//i.test(url) && !url.startsWith(origin);
   // New windows (target=_blank links) open in the default browser; nothing else opens.
@@ -153,10 +219,18 @@ function createWindow(origin) {
       if (external(url)) void shell.openExternal(url);
     }
   });
-  window.once("ready-to-show", () => window.show());
+  window.once("ready-to-show", () => {
+    if (!START_HIDDEN) window.show();
+  });
   window.on("closed", () => (window = null));
   void window.loadURL(origin + "/");
 }
+
+// The page may ask the shell to apply settings; only the app's own page, nothing else.
+ipcMain.handle("desktop:apply", (event) => {
+  if (!appOrigin || !event.senderFrame?.url.startsWith(appOrigin)) return { shortcut: null, shortcutOk: false };
+  return applySettings();
+});
 
 function stopBackend() {
   if (!backend || backend.exitCode !== null) return;
@@ -171,12 +245,7 @@ function stopBackend() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    if (window) {
-      if (window.isMinimized()) window.restore();
-      window.focus();
-    }
-  });
+  app.on("second-instance", showWindow);
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
@@ -184,8 +253,11 @@ if (!app.requestSingleInstanceLock()) {
       const port = await startBackend();
       await waitForHealth(port);
       const origin = `http://127.0.0.1:${port}`;
+      appOrigin = origin;
       lockDown(origin);
+      createTray();
       createWindow(origin);
+      await applySettings();
     } catch (e) {
       dialog.showErrorBox("Local LLM Studio could not start", `${e.message}\n\nLog: ${logFile()}`);
       stopBackend();
@@ -195,7 +267,10 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("before-quit", () => {
     quitting = true;
+    globalShortcut.unregisterAll();
     stopBackend();
   });
-  app.on("window-all-closed", () => app.quit());
+  app.on("window-all-closed", () => {
+    if (!tray) app.quit(); // with a tray the app keeps running until Quit
+  });
 }
