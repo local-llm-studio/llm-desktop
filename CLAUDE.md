@@ -44,6 +44,22 @@ pnpm 10 skips install scripts. `pnpm-workspace.yaml` allows Electron's, and if
 - electron-builder config is in `package.json` (`build`): NSIS, per-user, not signed,
   extraResources `python/`, `backend/` and `frontend/`.
 
+- Phase 7 additions (`src/main.mjs`, `src/preload.cjs`):
+  - Tray (Open / Quit); closing the window hides it when "Close to tray" is on.
+  - Start with Windows (`setLoginItemSettings`, started with `--hidden`: tray only).
+  - Global mic shortcut (default Ctrl+Alt+M; `globalShortcut.register` false = conflict, shown
+    in Settings > Desktop). The page gets only `window.desktop` from the preload:
+    `onMicToggle`, `applySettings` (reads `/api/settings`), `openInstaller` (asks
+    `/api/updates/prepare` for a backup and the verified installer, opens it only if it is
+    `DATA_DIR/updates/<v>/LocalLLMStudio-Setup.exe`, then quits).
+  - Quit kills the backend's whole process tree (`taskkill /T`), so Agent commands stop too.
+  - `build-resources/`: icons (generated) and `installer.nsh` (uninstall asks whether to delete
+    `%APPDATA%\LocalLLMStudio`, default No; not asked during updates). `electronDist` points at
+    `node_modules/electron/dist`, so builds do not download Electron again.
+  - `pnpm checksums` writes `dist/SHA256SUMS` for the release.
+- Running the built app from a VS Code terminal: VS Code sets `ELECTRON_RUN_AS_NODE=1`, which makes
+  Electron exit at once. Unset it first (`env -u ELECTRON_RUN_AS_NODE …`).
+
 ## Rules
 
 - No network calls from the shell except what the backend already does. The Python download

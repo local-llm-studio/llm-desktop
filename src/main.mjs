@@ -232,6 +232,22 @@ ipcMain.handle("desktop:apply", (event) => {
   return applySettings();
 });
 
+// Update: the app server backs everything up and names the verified installer; the shell opens
+// it only if it is the expected file inside DATA_DIR/updates, then quits so it can be replaced.
+ipcMain.handle("desktop:open-installer", async (event) => {
+  if (!appOrigin || !event.senderFrame?.url.startsWith(appOrigin)) return { opened: false };
+  const res = await fetch(`${appOrigin}/api/updates/prepare`, { method: "POST" });
+  if (!res.ok) return { opened: false, error: (await res.json().catch(() => null))?.error?.code ?? "UNKNOWN" };
+  const { installer } = await res.json();
+  const updates = join(dataDir(), "updates");
+  const inside = installer.toLowerCase().startsWith(updates.toLowerCase() + "\\");
+  if (!inside || !installer.endsWith("LocalLLMStudio-Setup.exe")) return { opened: false, error: "UPDATE_BAD_SOURCE" };
+  const failed = await shell.openPath(installer);
+  if (failed) return { opened: false, error: "UPDATE_OPEN_FAILED" };
+  setTimeout(() => app.quit(), 1500);
+  return { opened: true };
+});
+
 function stopBackend() {
   if (!backend || backend.exitCode !== null) return;
   if (process.platform === "win32") {

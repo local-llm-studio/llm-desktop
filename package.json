@@ -10,7 +10,8 @@
     "prepare-resources": "node scripts/prepare-resources.mjs",
     "start": "electron .",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "checksums": "node scripts/checksums.mjs"
   },
   "devDependencies": {
     "electron": "^44.6.0",

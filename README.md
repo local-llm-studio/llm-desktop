@@ -37,6 +37,15 @@ Copy the `.exe` to the other PC and run it. It installs for the current user onl
 administrator rights are needed. You can choose the folder, and it creates Start menu and desktop
 shortcuts.
 
+## In the app
+
+- A tray icon (Open / Quit). Closing the window keeps the app in the tray; change it in
+  Settings > Desktop app, where you can also start it with Windows and set the mic shortcut
+  (default Ctrl+Alt+M).
+- The first start shows a short setup: which model apps are running, the GPU, and the optional
+  parts (voice, Knowledge, Lao translation), each installed only when you press Install.
+- Uninstalling asks whether to delete your data too; the default keeps it.
+
 ## Notes
 
 - **Not code-signed.** Windows SmartScreen shows "Windows protected your PC" the first time. Click
