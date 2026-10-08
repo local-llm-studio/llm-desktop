@@ -19,6 +19,7 @@
   "build": {
     "appId": "local.llmstudio.desktop",
     "productName": "Local LLM Studio",
+    "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "dist"
     },

@@ -158,7 +158,13 @@ function createWindow(origin) {
 }
 
 function stopBackend() {
-  if (backend && backend.exitCode === null) backend.kill();
+  if (!backend || backend.exitCode !== null) return;
+  if (process.platform === "win32") {
+    // The whole tree: a command started by Agent mode must not outlive the app.
+    spawn("taskkill", ["/PID", String(backend.pid), "/T", "/F"], { windowsHide: true });
+  } else {
+    backend.kill();
+  }
 }
 
 if (!app.requestSingleInstanceLock()) {

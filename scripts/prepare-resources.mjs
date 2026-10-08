@@ -4,7 +4,9 @@
 //   build/backend   llm-backend app code, migrations and alembic.ini (no tests, no venv)
 //   build/frontend  the built llm-frontend (dist/)
 // Torch and the voice packages are NOT included (PROMPT.md: no torch or voice models in the core
-// install); the app shows the pip command to add them to this Python later.
+// install); the app shows the pip command to add them to this Python later. The tiny `agent`
+// extra (send2trash, for Agent mode's delete to the Recycle Bin) is included.
+const BUNDLED_EXTRAS = ["agent"];
 //
 // Needs: Windows, the llm-backend venv (Python 3.11, used only to run pip), pnpm, internet for
 // the Python download and the packages.
@@ -43,6 +45,16 @@ function coreDependencies() {
   return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 }
 
+/** Packages of an optional extra ([project.optional-dependencies] <name> = [...]). */
+function extraDependencies(name) {
+  const toml = readFileSync(join(BACKEND, "pyproject.toml"), "utf8");
+  const block = toml.match(new RegExp(`^${name} = \\[([\\s\\S]*?)^\\]`, "m"));
+  if (!block) throw new Error(`extra "${name}" not found in pyproject.toml`);
+  return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
+const bundledDependencies = () => [...coreDependencies(), ...BUNDLED_EXTRAS.flatMap(extraDependencies)];
+
 async function downloadPython() {
   mkdirSync(CACHE, { recursive: true });
   const zip = join(CACHE, `python-${PY_VERSION}-embed-amd64.zip`);
@@ -79,7 +91,7 @@ async function main() {
     "-m", "pip", "install", "--disable-pip-version-check", "--no-warn-script-location",
     "--target", site, "--only-binary=:all:", "--platform", "win_amd64",
     "--python-version", "3.11", "--implementation", "cp", "--abi", "cp311",
-    ...coreDependencies(), "pip",
+    ...bundledDependencies(), "pip",
   ]);
 
   step("Backend code");
@@ -94,14 +106,14 @@ async function main() {
   cpSync(join(FRONTEND, "dist"), join(BUILD, "frontend"), { recursive: true });
 
   step("Smoke test: the bundled Python imports the backend");
-  run(join(py, "python.exe"), ["-c", "import app.main, sqlmodel, fastapi, uvicorn; print('backend imports OK')"], {
+  run(join(py, "python.exe"), ["-c", "import app.main, sqlmodel, fastapi, uvicorn, send2trash; print('backend imports OK')"], {
     cwd: be,
     env: { ...process.env, PYTHONNOUSERSITE: "1" },
   });
 
   writeFileSync(
     join(BUILD, "manifest.json"),
-    JSON.stringify({ python: PY_VERSION, builtAt: new Date().toISOString(), dependencies: coreDependencies() }, null, 2),
+    JSON.stringify({ python: PY_VERSION, builtAt: new Date().toISOString(), dependencies: bundledDependencies() }, null, 2),
   );
   console.log("\nResources ready in llm-desktop/build/. Next: pnpm dist");
 }
