@@ -68,6 +68,7 @@ function startBackend() {
       PYTHONUTF8: "1",
       VOICE_INSTALL_COMMAND: `"${PYTHON}" -m pip install faster-whisper transformers torch numpy huggingface-hub`,
       RAG_INSTALL_COMMAND: `"${PYTHON}" -m pip install sqlite-vec pypdf defusedxml`,
+      AGENT_INSTALL_COMMAND: `"${PYTHON}" -m pip install send2trash`,
     };
     const child = spawn(PYTHON, ["-m", "app.main"], { cwd: BACKEND_DIR, env, windowsHide: true });
     backend = child;
