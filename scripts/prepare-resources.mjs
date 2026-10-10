@@ -1,7 +1,7 @@
 // pnpm prepare-resources
 // Builds llm-desktop/build/ with everything the installer ships besides Electron itself:
 //   build/python    Python 3.11.9 "embeddable" (python.org) + the backend's core packages + pip
-//   build/backend   llm-backend app code, migrations, alembic.ini and the training scripts (no tests, no venv)
+//   build/backend   llm-backend app code, migrations, alembic.ini, the training and voice_lab scripts (no tests, no venv)
 //   build/frontend  the built llm-frontend (dist/)
 // Torch and the voice packages are NOT included (PROMPT.md: no torch or voice models in the core
 // install); the app shows the pip command to add them to this Python later. The tiny `agent`
@@ -103,6 +103,8 @@ async function main() {
   // the training scripts (My AI > Train runs them with the training environment's Python)
   const trainingFiles = (src) => skip(src) && !/installed-versions\.txt$/.test(src);
   cpSync(join(BACKEND, "training"), join(be, "training"), { recursive: true, filter: trainingFiles });
+  // the voice engine worker and the V1 experiment scripts (Voices runs the worker with an engine's Python)
+  cpSync(join(BACKEND, "voice_lab"), join(be, "voice_lab"), { recursive: true, filter: skip });
 
   step("Frontend build");
   run("pnpm", ["build"], { cwd: FRONTEND, shell: true });
