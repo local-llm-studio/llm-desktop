@@ -74,7 +74,7 @@ function startBackend() {
       PYTHONNOUSERSITE: "1", // ignore packages installed in the user's own Python
       PYTHONUTF8: "1",
       LLS_DESKTOP: "1", // on Settings > Restart backend, this shell starts it again (exit code 75)
-      VOICE_INSTALL_COMMAND: `"${PYTHON}" -m pip install faster-whisper transformers torch numpy huggingface-hub`,
+      VOICE_INSTALL_COMMAND: `"${PYTHON}" -m pip install faster-whisper transformers torch numpy huggingface-hub uroman`,
       RAG_INSTALL_COMMAND: `"${PYTHON}" -m pip install sqlite-vec pypdf defusedxml`,
       AGENT_INSTALL_COMMAND: `"${PYTHON}" -m pip install send2trash`,
       TRANSLATE_INSTALL_COMMAND: `"${PYTHON}" -m pip install ctranslate2 sentencepiece huggingface-hub`,
