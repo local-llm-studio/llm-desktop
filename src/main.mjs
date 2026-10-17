@@ -254,6 +254,13 @@ ipcMain.handle("desktop:apply", (event) => {
   return applySettings();
 });
 
+// The wake phrase was heard (Phase 13): show the window; only the app's own page may ask.
+ipcMain.handle("desktop:show", (event) => {
+  if (!appOrigin || !event.senderFrame?.url.startsWith(appOrigin)) return false;
+  showWindow();
+  return true;
+});
+
 // Update: the app server backs everything up and names the verified installer; the shell opens
 // it only if it is the expected file inside DATA_DIR/updates, then quits so it can be replaced.
 ipcMain.handle("desktop:open-installer", async (event) => {

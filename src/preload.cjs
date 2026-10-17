@@ -1,4 +1,4 @@
-// The only bridge between the window and the desktop shell. The page gets these three functions
+// The only bridge between the window and the desktop shell. The page gets these four functions
 // and nothing else: no Node, no ipcRenderer, no arbitrary channels.
 const { contextBridge, ipcRenderer } = require("electron");
 
@@ -12,6 +12,10 @@ contextBridge.exposeInMainWorld("desktop", {
   /** Settings changed: the shell reads them from the app server and applies them. */
   applySettings() {
     return ipcRenderer.invoke("desktop:apply");
+  },
+  /** The wake phrase was heard (Phase 13): bring the window to the front. */
+  show() {
+    return ipcRenderer.invoke("desktop:show");
   },
   /** Back up, then open the downloaded and checked update installer (never runs silently). */
   openInstaller() {
