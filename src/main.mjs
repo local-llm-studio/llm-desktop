@@ -261,6 +261,15 @@ ipcMain.handle("desktop:show", (event) => {
   return true;
 });
 
+// A project's folder: Windows' folder picker, only for the app's own page. It returns the chosen
+// path only; the app server checks it like an Agent folder when it is saved.
+ipcMain.handle("desktop:pick-folder", async (event) => {
+  if (!appOrigin || !event.senderFrame?.url.startsWith(appOrigin)) return null;
+  const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+  const picked = await dialog.showOpenDialog(owner, { properties: ["openDirectory"] });
+  return picked.canceled ? null : (picked.filePaths[0] ?? null);
+});
+
 // Update: the app server backs everything up and names the verified installer; the shell opens
 // it only if it is the expected file inside DATA_DIR/updates, then quits so it can be replaced.
 ipcMain.handle("desktop:open-installer", async (event) => {
