@@ -5,6 +5,7 @@
 // normal web page with no Node access; it may only use the microphone, only on the app's own
 // address, and links to other sites open in the default browser. Quitting stops the backend.
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,13 +45,14 @@ function log(text) {
 }
 
 /** A new install or update could still show the old page from the HTTP cache (the window has no
- * reload key): the cache is cleared once for every new build (manifest.json's build time). */
+ * reload key): the cache is cleared once whenever the installed page changes (its asset names
+ * change with every frontend build). */
 async function clearCacheOnNewBuild() {
   try {
-    const built = JSON.parse(readFileSync(join(RESOURCES, "manifest.json"), "utf8")).builtAt;
-    const mark = join(app.getPath("userData"), "last-build.txt");
+    const built = createHash("sha256").update(readFileSync(join(FRONTEND_DIST, "index.html"))).digest("hex");
+    const mark = join(app.getPath("userData"), "last-page.txt");
     const last = existsSync(mark) ? readFileSync(mark, "utf8") : null;
-    if (built && built !== last) {
+    if (built !== last) {
       await session.defaultSession.clearCache();
       writeFileSync(mark, built);
     }
