@@ -83,6 +83,20 @@ async function main() {
   run("powershell", ["-NoProfile", "-Command", `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${py}' -Force`]);
   // The ._pth file fixes sys.path: the stdlib zip, site-packages, and the backend code.
   writeFileSync(join(py, "python311._pth"), ["python311.zip", ".", "Lib\\site-packages", "..\\backend", "import site", ""].join("\r\n"));
+  // The ._pth file makes Python ignore PYTHONPATH. Extras installed later (voice, translate, ...)
+  // live in the data folder so a new install or an update keeps them: the shell names that folder
+  // in EXTRAS_DIR, and helpers (the video worker) name theirs in LLS_SITE_DIRS. "import site" runs
+  // this file, which adds those folders (and their .pth files) after the bundled packages.
+  writeFileSync(
+    join(py, "sitecustomize.py"),
+    [
+      "import os, site",
+      "for _d in [*os.environ.get('LLS_SITE_DIRS', '').split(os.pathsep), os.environ.get('EXTRAS_DIR', '')]:",
+      "    if _d:",
+      "        site.addsitedir(_d)",
+      "",
+    ].join("\r\n"),
+  );
 
   step("Backend packages (binary wheels for Windows, Python 3.11)");
   const site = join(py, "Lib", "site-packages");

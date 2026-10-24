@@ -68,16 +68,21 @@ function runningPort() {
 function startBackend() {
   return new Promise((resolve, reject) => {
     if (!existsSync(PYTHON)) return reject(new Error(`Bundled Python not found: ${PYTHON}`));
+    // extras go to the data folder, not into the bundled Python: a new install or an update
+    // replaces the app's folder, and they would have to be downloaded again (sitecustomize.py)
+    const extrasDir = join(dataDir(), "python-extras", "cp311");
+    const pip = `"${PYTHON}" -m pip install --upgrade --target "${extrasDir}"`;
     const env = {
       ...process.env,
       FRONTEND_DIST,
       PYTHONNOUSERSITE: "1", // ignore packages installed in the user's own Python
       PYTHONUTF8: "1",
       LLS_DESKTOP: "1", // on Settings > Restart backend, this shell starts it again (exit code 75)
-      VOICE_INSTALL_COMMAND: `"${PYTHON}" -m pip install faster-whisper transformers torch numpy huggingface-hub uroman`,
-      RAG_INSTALL_COMMAND: `"${PYTHON}" -m pip install sqlite-vec pypdf defusedxml`,
-      AGENT_INSTALL_COMMAND: `"${PYTHON}" -m pip install send2trash`,
-      TRANSLATE_INSTALL_COMMAND: `"${PYTHON}" -m pip install ctranslate2 sentencepiece huggingface-hub`,
+      EXTRAS_DIR: extrasDir,
+      VOICE_INSTALL_COMMAND: `${pip} faster-whisper transformers torch numpy huggingface-hub uroman`,
+      RAG_INSTALL_COMMAND: `${pip} sqlite-vec pypdf defusedxml`,
+      AGENT_INSTALL_COMMAND: `${pip} send2trash`,
+      TRANSLATE_INSTALL_COMMAND: `${pip} ctranslate2 sentencepiece huggingface-hub`,
     };
     const child = spawn(PYTHON, ["-m", "app.main"], { cwd: BACKEND_DIR, env, windowsHide: true });
     backend = child;
