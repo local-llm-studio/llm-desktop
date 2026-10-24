@@ -11,7 +11,7 @@
 // Commands run with argument lists (no shell), and <version> must be plain X.Y.Z.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +20,10 @@ const ROOT = join(DESKTOP, "..");
 const REPO = "Tompmk/local-llm-studio-download";
 const SETUP = join(DESKTOP, "dist", "LocalLLMStudio-Setup.exe");
 const SUMS = join(DESKTOP, "dist", "SHA256SUMS");
+// the GitHub CLI: GH_PATH, else the per-user install (a terminal opened before it was added to PATH
+// does not find it by name), else "gh" on PATH
+const LOCAL_GH = join(process.env.LOCALAPPDATA ?? "", "Programs", "gh", "bin", "gh.exe");
+const GH = process.env.GH_PATH || (existsSync(LOCAL_GH) ? LOCAL_GH : "gh");
 
 const [version, ...flags] = process.argv.slice(2);
 if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) fail("usage: pnpm release <X.Y.Z> [--build] [--publish]");
@@ -82,8 +86,8 @@ if (flags.includes("--publish")) {
   if (!built.includes(`"${version}"`)) fail(`dist/ is not a build of ${version}: run with --build first`);
   const hash = createHash("sha256").update(readFileSync(SETUP)).digest("hex");
   if (!readFileSync(SUMS, "utf8").startsWith(hash)) fail("SHA256SUMS does not match the installer: run pnpm checksums");
-  run("gh", ["auth", "status"]);
+  run(GH, ["auth", "status"]);
   const notes = `Local LLM Studio ${version} for Windows. Check the file with SHA256SUMS (sha256 ${hash}).`;
-  run("gh", ["release", "create", `v${version}`, SETUP, SUMS, "--repo", REPO, "--title", `v${version}`, "--notes", notes]);
+  run(GH, ["release", "create", `v${version}`, SETUP, SUMS, "--repo", REPO, "--title", `v${version}`, "--notes", notes]);
   console.log(`published v${version}: https://github.com/${REPO}/releases/tag/v${version}`);
 }
