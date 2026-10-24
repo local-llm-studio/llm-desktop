@@ -3,8 +3,8 @@
 //   build/python    Python 3.11.9 "embeddable" (python.org) + the backend's core packages + pip
 //   build/backend   llm-backend app code, migrations, alembic.ini, the training and voice_lab scripts (no tests, no venv)
 //   build/frontend  the built llm-frontend (dist/)
-// Torch and the voice packages are NOT included (PROMPT.md: no torch or voice models in the core
-// install); the app shows the pip command to add them to this Python later. The tiny `agent`
+// Torch and the voice packages are NOT included (the core install has no torch or voice
+// models); the app shows the pip command to add them to this Python later. The tiny `agent`
 // extra (send2trash, for Agent mode's delete to the Recycle Bin) is included.
 const BUNDLED_EXTRAS = ["agent"];
 //
@@ -24,7 +24,7 @@ const FRONTEND = join(ROOT, "llm-frontend");
 const BUILD = join(DESKTOP, "build");
 const CACHE = join(DESKTOP, "build-cache");
 
-// 3.11.9 is the last 3.11 release with Windows binaries (checked 2026-10-08).
+// 3.11.9 is the last 3.11 release with Windows binaries.
 const PY_VERSION = "3.11.9";
 const PY_URL = `https://www.python.org/ftp/python/${PY_VERSION}/python-${PY_VERSION}-embed-amd64.zip`;
 const HOST_PYTHON = join(BACKEND, ".venv", "Scripts", "python.exe");
@@ -117,7 +117,7 @@ async function main() {
   // the training scripts (My AI > Train runs them with the training environment's Python)
   const trainingFiles = (src) => skip(src) && !/installed-versions\.txt$/.test(src);
   cpSync(join(BACKEND, "training"), join(be, "training"), { recursive: true, filter: trainingFiles });
-  // the voice engine worker and the V1 experiment scripts (Voices runs the worker with an engine's Python)
+  // the voice engine worker and the voice experiment scripts (Voices runs the worker with an engine's Python)
   cpSync(join(BACKEND, "voice_lab"), join(be, "voice_lab"), { recursive: true, filter: skip });
 
   step("Frontend build");

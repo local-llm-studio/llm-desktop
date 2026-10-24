@@ -277,7 +277,7 @@ ipcMain.handle("desktop:apply", (event) => {
   return applySettings();
 });
 
-// The wake phrase was heard (Phase 13): show the window; only the app's own page may ask.
+// The wake phrase was heard: show the window; only the app's own page may ask.
 ipcMain.handle("desktop:show", (event) => {
   if (!appOrigin || !event.senderFrame?.url.startsWith(appOrigin)) return false;
   showWindow();

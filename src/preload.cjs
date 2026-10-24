@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld("desktop", {
   applySettings() {
     return ipcRenderer.invoke("desktop:apply");
   },
-  /** The wake phrase was heard (Phase 13): bring the window to the front. */
+  /** The wake phrase was heard: bring the window to the front. */
   show() {
     return ipcRenderer.invoke("desktop:show");
   },
