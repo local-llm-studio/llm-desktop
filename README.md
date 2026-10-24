@@ -6,16 +6,22 @@ You still need Ollama and/or LM Studio for the models.
 
 ## What is inside
 
-| Part | From |
-|---|---|
-| Window | Electron (`src/main.mjs`) |
+| Part          | From                                                                |
+| ------------- | ------------------------------------------------------------------- |
+| Window        | Electron (`src/main.mjs`)                                           |
 | Python 3.11.9 | python.org "embeddable" package + the backend's core packages + pip |
-| Backend | `../llm-backend` (app code, migrations) |
-| Frontend | `../llm-frontend` (built) |
+| Backend       | `../llm-backend` (app code, migrations)                             |
+| Frontend      | `../llm-frontend` (built)                                           |
 
 **Not included** (kept out of the core install on purpose): torch and the voice packages, and all
-models. When you press Speak, the app shows the pip command that adds voice support to its own
-Python. Voice models download from Settings > Voice.
+models. Extras (voice, translate, documents, ...) install from the app into the data folder,
+`<data folder>\python-extras\cp311`, not into the bundled Python: a new install or an update
+replaces the app's folder but keeps them. The bundled Python's `sitecustomize.py` (written by
+`prepare-resources`) adds that folder, which the shell names in `EXTRAS_DIR`. Voice models
+download from Settings > Voice.
+
+After a new install, the window clears its HTTP cache once when the installed page changed, so an
+old page is never shown.
 
 User data stays in the same place as with `start.bat`: `%APPDATA%\LocalLLMStudio`, or the folder
 chosen in Settings > Data. So the installed app and a `start.bat` copy share the same chats.
