@@ -5,7 +5,7 @@
 // normal web page with no Node access; it may only use the microphone, only on the app's own
 // address, and links to other sites open in the default browser. Quitting stops the backend.
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, Tray, app, dialog, globalShortcut, ipcMain, nativeImage, session, shell } from "electron";
@@ -40,6 +40,22 @@ function log(text) {
     appendFileSync(logFile(), text);
   } catch {
     // logging must never stop the app
+  }
+}
+
+/** A new install or update could still show the old page from the HTTP cache (the window has no
+ * reload key): the cache is cleared once for every new build (manifest.json's build time). */
+async function clearCacheOnNewBuild() {
+  try {
+    const built = JSON.parse(readFileSync(join(RESOURCES, "manifest.json"), "utf8")).builtAt;
+    const mark = join(app.getPath("userData"), "last-build.txt");
+    const last = existsSync(mark) ? readFileSync(mark, "utf8") : null;
+    if (built && built !== last) {
+      await session.defaultSession.clearCache();
+      writeFileSync(mark, built);
+    }
+  } catch (e) {
+    log(`clearing the cache failed: ${e.message}\n`);
   }
 }
 
@@ -308,6 +324,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+    await clearCacheOnNewBuild();
     try {
       const port = await startBackend();
       await waitForHealth(port);
