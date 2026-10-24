@@ -1,0 +1,89 @@
+// pnpm release <version> [--build] [--publish]
+// One command for a new release of the Windows installer, in three steps that each run only when
+// asked (a build takes about 10 minutes, and publishing is visible to everyone):
+//   (always)   set <version> in the four places the app reads it: llm-backend/app/__init__.py
+//              (the update check compares it with the latest release), llm-backend/pyproject.toml,
+//              llm-frontend/package.json and llm-desktop/package.json
+//   --build    pnpm prepare-resources, pnpm dist, pnpm checksums (dist/SHA256SUMS)
+//   --publish  a GitHub release v<version> in Tompmk/local-llm-studio-download with the installer
+//              and SHA256SUMS (the app's update check refuses an installer without it). Uses the
+//              GitHub CLI (`gh auth login` first); no token is read or stored here.
+// Commands run with argument lists (no shell), and <version> must be plain X.Y.Z.
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DESKTOP = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = join(DESKTOP, "..");
+const REPO = "Tompmk/local-llm-studio-download";
+const SETUP = join(DESKTOP, "dist", "LocalLLMStudio-Setup.exe");
+const SUMS = join(DESKTOP, "dist", "SHA256SUMS");
+
+const [version, ...flags] = process.argv.slice(2);
+if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) fail("usage: pnpm release <X.Y.Z> [--build] [--publish]");
+const unknown = flags.filter((f) => f !== "--build" && f !== "--publish");
+if (unknown.length) fail(`unknown option: ${unknown.join(" ")}`);
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+function run(cmd, args, cwd = DESKTOP) {
+  console.log(`> ${cmd} ${args.join(" ")}`);
+  // pnpm is a .cmd on Windows: it needs a shell there; the arguments are fixed strings here
+  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: cmd === "pnpm" });
+  if (r.status !== 0) fail(`${cmd} failed (${r.status ?? r.error?.message})`);
+}
+
+const parts = (v) => v.split(".").map(Number);
+const newer = (a, b) => {
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+};
+
+/** Replace the one version string a file holds; the file must hold exactly one. */
+function setVersion(file, pattern, make) {
+  const path = join(ROOT, file);
+  const text = readFileSync(path, "utf8");
+  const found = text.match(new RegExp(pattern.source, "gm")) ?? [];
+  if (found.length !== 1) fail(`${file}: expected one version line, found ${found.length}`);
+  writeFileSync(path, text.replace(pattern, make(version)));
+  return found[0];
+}
+
+// 1. the version, everywhere it is read
+const current = readFileSync(join(ROOT, "llm-backend", "app", "__init__.py"), "utf8").match(/"(\d+\.\d+\.\d+)"/)?.[1];
+if (current !== version) {
+  if (current && !newer(version, current)) fail(`${version} is not newer than ${current}`);
+  setVersion("llm-backend/app/__init__.py", /^__version__ = ".*"$/m, (v) => `__version__ = "${v}"`);
+  setVersion("llm-backend/pyproject.toml", /^version = ".*"$/m, (v) => `version = "${v}"`);
+  setVersion("llm-frontend/package.json", /^ {2}"version": ".*",$/m, (v) => `  "version": "${v}",`);
+  setVersion("llm-desktop/package.json", /^ {2}"version": ".*",$/m, (v) => `  "version": "${v}",`);
+  console.log(`version ${current} -> ${version} (commit these four files)`);
+} else {
+  console.log(`version is already ${version}`);
+}
+
+// 2. the installer and its checksum
+if (flags.includes("--build")) {
+  run("pnpm", ["prepare-resources"]);
+  run("pnpm", ["dist"]);
+  run("pnpm", ["checksums"]);
+}
+
+// 3. the release
+if (flags.includes("--publish")) {
+  // the installer must be this version's build, and SHA256SUMS must match it
+  const built = readFileSync(join(DESKTOP, "dist", "win-unpacked", "resources", "backend", "app", "__init__.py"), "utf8");
+  if (!built.includes(`"${version}"`)) fail(`dist/ is not a build of ${version}: run with --build first`);
+  const hash = createHash("sha256").update(readFileSync(SETUP)).digest("hex");
+  if (!readFileSync(SUMS, "utf8").startsWith(hash)) fail("SHA256SUMS does not match the installer: run pnpm checksums");
+  run("gh", ["auth", "status"]);
+  const notes = `Local LLM Studio ${version} for Windows. Check the file with SHA256SUMS (sha256 ${hash}).`;
+  run("gh", ["release", "create", `v${version}`, SETUP, SUMS, "--repo", REPO, "--title", `v${version}`, "--notes", notes]);
+  console.log(`published v${version}: https://github.com/${REPO}/releases/tag/v${version}`);
+}

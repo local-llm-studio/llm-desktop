@@ -11,7 +11,8 @@
     "start": "electron .",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
-    "checksums": "node scripts/checksums.mjs"
+    "checksums": "node scripts/checksums.mjs",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "electron": "^44.6.0",
