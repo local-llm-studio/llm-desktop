@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { releaseNotes } from "./release-notes.mjs";
 
 const DESKTOP = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = join(DESKTOP, "..");
@@ -40,6 +41,12 @@ function run(cmd, args, cwd = DESKTOP) {
   // pnpm is a .cmd on Windows: it needs a shell there; the arguments are fixed strings here
   const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: cmd === "pnpm" });
   if (r.status !== 0) fail(`${cmd} failed (${r.status ?? r.error?.message})`);
+}
+
+/** git's output, or "" when it fails (e.g. no tag yet). */
+function git(args) {
+  const r = spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : "";
 }
 
 const parts = (v) => v.split(".").map(Number);
@@ -87,7 +94,10 @@ if (flags.includes("--publish")) {
   const hash = createHash("sha256").update(readFileSync(SETUP)).digest("hex");
   if (!readFileSync(SUMS, "utf8").startsWith(hash)) fail("SHA256SUMS does not match the installer: run pnpm checksums");
   run(GH, ["auth", "status"]);
-  const notes = `Local LLM Studio ${version} for Windows. Check the file with SHA256SUMS (sha256 ${hash}).`;
-  run(GH, ["release", "create", `v${version}`, SETUP, SUMS, "--repo", REPO, "--title", `v${version}`, "--notes", notes]);
+  const notesFile = join(DESKTOP, "dist", "release-notes.md");
+  writeFileSync(notesFile, releaseNotes(version, hash, git));
+  run(GH, ["release", "create", `v${version}`, SETUP, SUMS, "--repo", REPO, "--title", `v${version}`, "--notes-file", notesFile]);
+  // the next release lists what changed after this one
+  run("git", ["tag", `v${version}`], ROOT);
   console.log(`published v${version}: https://github.com/${REPO}/releases/tag/v${version}`);
 }
