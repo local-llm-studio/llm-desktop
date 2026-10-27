@@ -29,6 +29,7 @@ let quitting = false;
 let tray = null;
 let appOrigin = null;
 let closeToTray = true;
+let quitConfirmed = false; // Quit was chosen while a model was training (or nothing was training)
 
 function logFile() {
   const dir = app.getPath("logs");
@@ -309,6 +310,37 @@ ipcMain.handle("desktop:open-installer", async (event) => {
   return { opened: true };
 });
 
+/** The training job of the app server, when one is running (else null). */
+async function trainingJob() {
+  try {
+    const job = (await (await fetch(`${appOrigin}/api/training`)).json()).job;
+    return job && ["running", "stopping"].includes(job.status) ? job : null;
+  } catch {
+    return null; // the server does not answer: nothing to protect
+  }
+}
+
+/** Quit, after asking when a model is training: the run stops with the app and loses what it
+ * learned since its last checkpoint (before the first one, all of it). */
+async function confirmQuit() {
+  const job = await trainingJob();
+  if (job) {
+    showWindow();
+    const { response } = await dialog.showMessageBox(window ?? undefined, {
+      type: "warning",
+      buttons: ["Keep training", "Quit anyway"],
+      defaultId: 0,
+      cancelId: 0,
+      title: "Local LLM Studio",
+      message: `${job.ai_name} is training (${job.run}).`,
+      detail: "Quitting stops the training. What it learned since the last checkpoint is lost; a run with no checkpoint yet has to start again.",
+    });
+    if (response !== 1) return;
+  }
+  quitConfirmed = true;
+  app.quit();
+}
+
 function stopBackend() {
   if (!backend || backend.exitCode !== null) return;
   if (process.platform === "win32") {
@@ -343,7 +375,13 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  app.on("before-quit", () => {
+  app.on("before-quit", (event) => {
+    if (!quitConfirmed && appOrigin && backend) {
+      // quitting stops the app server, and a training run with it: ask first
+      event.preventDefault();
+      void confirmQuit();
+      return;
+    }
     quitting = true;
     globalShortcut.unregisterAll();
     stopBackend();
