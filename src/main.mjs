@@ -122,10 +122,6 @@ function startBackend() {
     child.on("exit", (code) => {
       backend = null;
       if (settled) {
-        if (code === RESTART_EXIT_CODE && !quitting) {
-          void restartBackend();
-          return;
-        }
         if (!quitting) {
           dialog.showErrorBox("Local LLM Studio", `The app server stopped (code ${code}). See ${logFile()}`);
           app.quit();
@@ -138,23 +134,6 @@ function startBackend() {
       reject(new Error(`The app server could not start (code ${code}).\n\n${tail.slice(-1500)}`));
     });
   });
-}
-
-const RESTART_EXIT_CODE = 75; // app/main.py: the backend asks to be started again
-
-/** Settings > Restart backend: start it again and show the page from the (possibly new) port. */
-async function restartBackend() {
-  try {
-    const port = await startBackend();
-    await waitForHealth(port);
-    appOrigin = `http://127.0.0.1:${port}`;
-    if (window) void window.loadURL(appOrigin + "/");
-  } catch (err) {
-    dialog.showErrorBox("Local LLM Studio", `The app server could not start again.
-
-${err.message}`);
-    app.quit();
-  }
 }
 
 async function waitForHealth(port) {
