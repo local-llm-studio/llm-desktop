@@ -172,8 +172,10 @@ async function waitForHealth(port) {
 }
 
 function lockDown(origin) {
-  // Only the microphone, and only for the app's own page (voice input).
-  const allowed = (permission, url) => permission === "media" && typeof url === "string" && url.startsWith(origin);
+  // Only the microphone (voice input) and notifications (a scheduled training finished or did not
+  // start), and only for the app's own page.
+  const PERMISSIONS = new Set(["media", "notifications"]);
+  const allowed = (permission, url) => PERMISSIONS.has(permission) && typeof url === "string" && url.startsWith(origin);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) =>
     callback(allowed(permission, details.requestingUrl)),
   );
@@ -358,6 +360,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+    // Windows shows a page's notifications under this id (the installer's shortcut carries it)
+    if (process.platform === "win32") app.setAppUserModelId("local.llmstudio.desktop");
     await clearCacheOnNewBuild();
     try {
       const port = await startBackend();

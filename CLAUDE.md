@@ -38,8 +38,10 @@ pnpm 10 skips install scripts. `pnpm-workspace.yaml` allows Electron's, and if
     the backend: env, then `%APPDATA%\LocalLLMStudio\data-location.json`, then default).
   - Waits for `/api/health`, then loads `http://127.0.0.1:<port>/`. That origin is accepted by the
     backend's OriginGuard.
-  - Security settings: contextIsolation, sandbox, no nodeIntegration, mic permission only for the
-    app origin, other URLs go to `shell.openExternal`, no navigation away.
+  - Security settings: contextIsolation, sandbox, no nodeIntegration, mic and notification
+    permissions only for the app origin (notifications: a scheduled training ended or did not
+    start; `setAppUserModelId` so Windows shows them), other URLs go to `shell.openExternal`,
+    no navigation away.
   - Kills the backend on quit.
 - electron-builder config is in `package.json` (`build`): NSIS, per-user, not signed,
   extraResources `python/`, `backend/` and `frontend/`.
