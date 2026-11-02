@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BrowserWindow, Menu, Tray, app, dialog, globalShortcut, ipcMain, nativeImage, session, shell } from "electron";
+import { BrowserWindow, Menu, Tray, app, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, session, shell } from "electron";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Packaged: resources next to app.asar. Development: llm-desktop/build from prepare-resources.
@@ -18,6 +18,7 @@ const PYTHON = join(RESOURCES, "python", "python.exe");
 const BACKEND_DIR = join(RESOURCES, "backend");
 const FRONTEND_DIST = join(RESOURCES, "frontend");
 const START_TIMEOUT_MS = 90_000;
+const MAX_SHARE_CHOICES = 12; // screens and windows offered when a page asks to share the screen
 // Icons: packaged next to the resources, in development from build-resources/.
 const ICONS = app.isPackaged ? join(process.resourcesPath, "icons") : join(HERE, "..", "build-resources");
 // Started by Windows at sign-in (Settings > Desktop): stay in the tray until clicked.
@@ -161,6 +162,27 @@ function lockDown(origin) {
   session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) =>
     allowed(permission, requestingOrigin + "/"),
   );
+  // Share screen (Look page): Electron has no picker of its own on Windows, so the user picks a
+  // screen or a window here. Only for the app's own page; nothing is shared without a choice.
+  session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
+    if (!(request.securityOrigin + "/").startsWith(origin) || !request.videoRequested) return callback(null);
+    try {
+      const all = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } });
+      const sources = all.filter((s) => s.name).slice(0, MAX_SHARE_CHOICES);
+      if (!sources.length) return callback(null);
+      const { response } = await dialog.showMessageBox(window ?? undefined, {
+        type: "question",
+        title: "Share screen",
+        message: "What should the app see?",
+        buttons: [...sources.map((s) => s.name.slice(0, 80)), "Cancel"],
+        cancelId: sources.length,
+        defaultId: 0,
+      });
+      callback(response < sources.length ? { video: sources[response] } : null);
+    } catch {
+      callback(null);
+    }
+  });
 }
 
 function showWindow() {
