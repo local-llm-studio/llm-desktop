@@ -1,7 +1,7 @@
 {
   "name": "local-llm-studio-desktop",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Local LLM Studio for Windows: a desktop window around the local backend.",
   "type": "module",
   "main": "src/main.mjs",
